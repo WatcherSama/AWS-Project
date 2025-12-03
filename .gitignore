@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+env/
+.venv/
+venv/
+pip-selfcheck.json
+
+# distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Byte-compiled / optimized / DLL files
+*.so
+
+# Virtualenv
+.env
+.venv
+
+# IDEs
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# lambda package
+lambda_package.zip
+
+# secrets (do not commit)
+.env.local
+.env

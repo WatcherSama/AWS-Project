@@ -1,0 +1,118 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Career Personality Analyzer infra (S3 + Lambda + API Gateway). Update parameters and deploy via AWS SAM or CloudFormation.
+
+Parameters:
+  DeploymentBucket:
+    Type: String
+    Description: "S3 bucket where the Lambda deployment package is uploaded (or use SAM to package)."
+  DeploymentKey:
+    Type: String
+    Description: "S3 key for the Lambda deployment zip (e.g., lambda_package.zip)."
+  BedrockModelId:
+    Type: String
+    Default: "amazon.j1.large"
+    Description: "Bedrock modelId to use"
+
+Resources:
+  SelfieBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "career-analyzer-selfies-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "career-analyzer-lambda-role-${AWS::AccountId}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - lambda.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: RekognitionS3BedrockPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - rekognition:DetectFaces
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                Resource: !Sub "${SelfieBucket.Arn}/*"
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource: "*"
+
+  PersonalityLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub "career-personality-analyzer-${AWS::Region}"
+      Handler: lambda_function.lambda_handler
+      Runtime: python3.11
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 30
+      Environment:
+        Variables:
+          S3_BUCKET: !Ref SelfieBucket
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+      Code:
+        S3Bucket: !Ref DeploymentBucket
+        S3Key: !Ref DeploymentKey
+
+  LambdaPermissionForApi:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt PersonalityLambda.Arn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: "CareerPersonalityAPI"
+      ProtocolType: "HTTP"
+
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt PersonalityLambda.Arn
+      PayloadFormatVersion: "2.0"
+
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: "POST /analyze"
+      Target: !Sub "integrations/${ApiIntegration}"
+
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: "prod"
+      AutoDeploy: true
+
+Outputs:
+  ApiEndpoint:
+    Description: "HTTP API endpoint for analyze"
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/prod/analyze"
+  SelfieBucketName:
+    Value: !Ref SelfieBucket

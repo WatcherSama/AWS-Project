@@ -1,0 +1,30 @@
+Slide 1: Title
+Career Personality Analyzer — GenAI Career Copilot (Feature)
+Subtitle: MBTI-like personality + role suggestions from selfie + bio
+Team: <Your names>
+
+Slide 2: Problem & Value
+- Students often don’t know which roles fit their profile.
+- Quick, personalized guidance boosts confidence and focus.
+- Enhances interview & resume personalization.
+
+Slide 3: Architecture
+- Frontend: Streamlit
+- API Gateway -> Lambda
+- Rekognition -> Bedrock
+- S3 / DynamoDB (optional)
+
+Slide 4: Prompt Engineering & Safety
+- Few-shot examples for stable JSON output
+- JSON-only schema enforcement
+- Use emotions only; no sensitive inference
+- Provide confidence score
+
+Slide 5: Demo screenshots
+- Example: INTJ -> backend roles
+- Example: ENFP -> design roles
+
+Slide 6: Future scope
+- Voice mock interviews (Polly)
+- Resume-to-role matching
+- Dashboard for placement officers
